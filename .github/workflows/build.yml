@@ -34,6 +34,12 @@ jobs:
           grep -n "yuehong-manager" ksu-root/manager/app/build.gradle.kts
 
           python3 scripts/patch_yuehong.py
+      - name: Add Rust android target
+        run: |
+          set -e
+          rustup target add aarch64-linux-android
+          rustup show
+
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
