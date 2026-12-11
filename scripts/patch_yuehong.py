@@ -32,4 +32,16 @@ for path in glob.glob(f"{ROOT}/**/build.gradle", recursive=True):
         print("  patched:", path)
         changed += 1
 
+# 5) KernelSU 仓库根有 Cargo.toml workspace，会把月虹的 Rust crate 误吞进去。
+#    给每个 crate 加空 [workspace] 表，声明它是独立 workspace。
+for cargo in glob.glob(f"{ROOT}/**/Cargo.toml", recursive=True):
+    if "/target/" in cargo:
+        continue
+    src = open(cargo, encoding="utf-8").read()
+    if "[workspace]" in src:
+        continue
+    open(cargo, "a", encoding="utf-8").write("\n[workspace]\n")
+    print("  standalone workspace:", cargo)
+    changed += 1
+
 print(f"[patch_yuehong] 修改 {changed} 个构建脚本")
