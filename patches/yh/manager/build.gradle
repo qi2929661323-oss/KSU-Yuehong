@@ -15,7 +15,6 @@ plugins {
     id('org.jetbrains.kotlin.plugin.compose')
     id('com.google.devtools.ksp')
     id('dev.rikka.tools.refine')
-    id('dev.rikka.tools.autoresconfig')
 }
 
 def uhidrootPackedAssets = layout.buildDirectory.dir('generated/uhidroot-payload/assets')
@@ -60,37 +59,12 @@ android {
         }
     }
 
-    def signingPropsFile = rootProject.file("keystore.properties")
-    def signingProps = new Properties()
-    if (signingPropsFile.exists()) {
-        signingPropsFile.withInputStream { signingProps.load(it) }
-    }
-    def hasReleaseSigning = [
-            "storeFile",
-            "storePassword",
-            "keyAlias",
-            "keyPassword"
-    ].every { signingProps.getProperty(it)?.trim() } &&
-            rootProject.file(signingProps.getProperty("storeFile", "")).exists()
 
-    project.ext.yuehongHasReleaseSigning = hasReleaseSigning
-
-    signingConfigs {
-        sign {
-            if (hasReleaseSigning) {
-                storeFile rootProject.file(signingProps.getProperty("storeFile"))
-                storePassword signingProps.getProperty("storePassword")
-                keyAlias signingProps.getProperty("keyAlias")
-                keyPassword signingProps.getProperty("keyPassword")
-            }
-        }
-    }
 
     buildTypes {
         debug {
         }
         release {
-            signingConfig hasReleaseSigning ? signingConfigs.sign : signingConfigs.debug
             minifyEnabled true
             shrinkResources true
             proguardFiles 'proguard-rules.pro'
@@ -241,12 +215,6 @@ android {
     }
 }
 
-autoResConfig {
-    generatedClassFullName = "roro.stellar.manager.StellarLocales"
-    generateRes = false
-    generatedArrayFirstItem = "SYSTEM"
-    generateLocaleConfig = true
-}
 def collapseReleaseResourceNames = task('collapseReleaseResourceNames').doLast {
     def aapt2Name = System.getProperty('os.name').toLowerCase().contains('windows') ? 'aapt2.exe' : 'aapt2'
     def aapt2 = Paths.get(project.android.sdkDirectory.path, 'build-tools', project.android.buildToolsVersion, aapt2Name)
@@ -268,46 +236,6 @@ def collapseReleaseResourceNames = task('collapseReleaseResourceNames').doLast {
 afterEvaluate {
     tasks.findByName('optimizeReleaseResources')?.finalizedBy(collapseReleaseResourceNames)
 }
-android.applicationVariants.configureEach { variant ->
-    variant.outputs.configureEach {
-        outputFileName = "月虹提权助手-${variant.versionName}-${variant.name}.apk"
-
-        variant.assembleProvider.get().doLast {
-            def outDir = new File(rootDir, "out")
-            def mappingDir = new File(outDir, "mapping").absolutePath
-            def apkDir = new File(outDir, "apk").absolutePath
-
-            if (variant.getBuildType().isMinifyEnabled()) {
-                copy {
-                    from variant.mappingFileProvider.get()
-                    into mappingDir
-                    rename { String fileName -> "mapping-${variant.versionName}.txt" }
-                }
-                copy {
-                    from outputFile
-                    into apkDir
-                }
-            }
-        }
-    }
-}
-
-// Never let a release build silently fall back to the debug certificate.
-def releaseSigningConfigured = project.ext.yuehongHasReleaseSigning
-tasks.matching { it.name == 'validateSigningRelease' }.configureEach {
-    doFirst {
-        if (!releaseSigningConfigured) {
-            throw new GradleException(
-                    'Release signing is not configured. Create keystore.properties with '
-                            + 'storeFile, storePassword, keyAlias and keyPassword.'
-            )
-        }
-    }
-}
-tasks.withType(CompileArtProfileTask.class).configureEach {
-    enabled = false
-}
-
 configurations.configureEach {
     exclude group: 'androidx.profileinstaller', module: 'profileinstaller'
 }
