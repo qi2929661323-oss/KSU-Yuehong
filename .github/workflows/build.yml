@@ -43,17 +43,21 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode keystore
+      - name: Generate keystore
         run: |
-          echo "${{ secrets.KEYSTORE }}" | base64 -d > $RUNNER_TEMP/ksu.jks
+          keytool -genkeypair -v \
+            -keystore $RUNNER_TEMP/ksu.jks \
+            -alias ksu -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=KSU-Yuehong, OU=dev, O=dev, L=dev, S=dev, C=CN"
 
       - name: Build
         working-directory: ksu-root/manager
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/ksu.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: android
+          KEY_ALIAS: ksu
+          KEY_PASSWORD: android
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleRelease --stacktrace --no-daemon 2>&1 | tail -200
