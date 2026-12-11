@@ -33,6 +33,14 @@ jobs:
           echo "--- app dep ---"
           grep -n "yuehong-manager" ksu-root/manager/app/build.gradle.kts
 
+          # AGP 9 内置 Kotlin 支持，必须移除 kotlin.android 插件
+          find ksu-root/manager/yuehong-src -name build.gradle -not -path "*/gradle/*" | while read f; do
+            if grep -q "org.jetbrains.kotlin.android" "$f"; then
+              sed -i "/org.jetbrains.kotlin.android/d" "$f"
+              echo "  移除 kotlin.android: $f"
+            fi
+          done
+
           # 月虹的 compileSdk 原本由它根 subprojects{} 注入，这里补回
           find ksu-root/manager/yuehong-src -name build.gradle -not -path "*/gradle/*" | while read f; do
             if grep -q "com.android.library\|com.android.application" "$f" && ! grep -q "compileSdk" "$f"; then
