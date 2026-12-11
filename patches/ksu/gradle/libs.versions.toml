@@ -28,6 +28,8 @@ protobuf = "0.10.1"
 protobuf-protoc = "4.36.2"
 commons-compress = "1.28.0"
 xz = "1.12"
+hiddenApi = "4.4.0"
+hiddenRefine = "4.4.0"
 
 [plugins]
 agp-app = { id = "com.android.application", version.ref = "agp" }
@@ -40,9 +42,6 @@ lsplugin-apksign = { id = "org.lsposed.lsplugin.apksign", version.ref = "apksign
 protobuf = { id = "com.google.protobuf", version.ref = "protobuf" }
 
 
-# ---- 月虹提权助手 ----
-hiddenApi = "4.4.0"
-hiddenRefine = "4.4.0"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
