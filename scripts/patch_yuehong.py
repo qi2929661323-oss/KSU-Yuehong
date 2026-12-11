@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """把月虹的构建脚本适配到 KernelSU 的 AGP 9.5."""
 import glob
+import os
 import re
 import sys
 
@@ -43,5 +44,25 @@ for cargo in glob.glob(f"{ROOT}/**/Cargo.toml", recursive=True):
     open(cargo, "a", encoding="utf-8").write("\n[workspace]\n")
     print("  standalone workspace:", cargo)
     changed += 1
+
+# 6) ghostlock 的 build.gradle 硬编码了 Windows 版工具链后缀，CI 是 Linux。
+ghostlock = f"{ROOT}/third_party/ghostlock/app/build.gradle"
+if os.path.exists(ghostlock):
+    src = open(ghostlock, encoding="utf-8").read()
+    out = src
+    out = out.replace(
+        "    def clang = new File(ndkBin, 'aarch64-linux-android34-clang.cmd').absolutePath",
+        "    def isWinHost = System.getProperty('os.name').toLowerCase().contains('windows')\n"
+        "    def clang = new File(ndkBin, isWinHost ? 'aarch64-linux-android34-clang.cmd' : 'aarch64-linux-android34-clang').absolutePath")
+    out = out.replace(
+        "    def ar = new File(ndkBin, 'llvm-ar.exe').absolutePath",
+        "    def ar = new File(ndkBin, isWinHost ? 'llvm-ar.exe' : 'llvm-ar').absolutePath")
+    out = out.replace(
+        "        def strip = new File(ndkBinDir(), 'llvm-strip.exe')",
+        "        def strip = new File(ndkBinDir(), System.getProperty('os.name').toLowerCase().contains('windows') ? 'llvm-strip.exe' : 'llvm-strip')")
+    if out != src:
+        open(ghostlock, "w", encoding="utf-8").write(out)
+        print("  patched (host toolchain):", ghostlock)
+        changed += 1
 
 print(f"[patch_yuehong] 修改 {changed} 个构建脚本")
