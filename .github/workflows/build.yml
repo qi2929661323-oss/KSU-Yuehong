@@ -72,7 +72,20 @@ jobs:
         working-directory: ksu-root/manager
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace 2>&1 | tail -250
+          set +e
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace > build.log 2>&1
+          RC=$?
+          set -e
+          echo "===== gradle exit: $RC ====="
+          echo "===== cargo/rustc errors ====="
+          grep -n -A 20 -E "^(error|error\[E[0-9]+\]):" build.log | tail -160 || true
+          echo "===== kotlin/java errors ====="
+          grep -n -A 6 -E "^e: |^error: " build.log | tail -120 || true
+          echo "===== what went wrong ====="
+          grep -n -A 12 "What went wrong" build.log | tail -200 || true
+          echo "===== tail ====="
+          tail -80 build.log
+          test "$RC" = "0"
           test -n "$(find app/build/outputs -name '*.apk' 2>/dev/null)"
 
       - name: Collect APK
