@@ -9,7 +9,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Fetch KernelSU and Yuehong
         run: |
@@ -19,48 +20,52 @@ jobs:
           unzip -q ksu.zip; unzip -q yh.zip
           mv KernelSU-main ksu-root
           mv yuehong-privilege-assistant-main ksu-root/manager/yuehong-src
-          ls ksu-root/manager
+          echo "KSU manager:"; ls ksu-root/manager
 
       - name: Apply patches
         run: |
           set -e
           cp -rv patches/ksu/. ksu-root/manager/
           cp -rv patches/yh/. ksu-root/manager/yuehong-src/
-          echo "--- settings head ---"
-          head -5 ksu-root/manager/settings.gradle.kts
+          echo "--- settings ---"; head -4 ksu-root/manager/settings.gradle.kts
           echo "--- yuehong manager plugin ---"
           grep -n "com.android.library" ksu-root/manager/yuehong-src/manager/build.gradle
+          echo "--- app dep ---"
+          grep -n "yuehong-manager" ksu-root/manager/app/build.gradle.kts
 
-      - name: Setup JDK
-        uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+          java-version: 21
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
-      - name: Generate keystore
+      - name: Generate keystore and write gradle.properties
+        working-directory: ksu-root/manager
         run: |
-          keytool -genkeypair -v \
-            -keystore $RUNNER_TEMP/ksu.jks \
+          set -e
+          STORE_PASS=$(openssl rand -hex 16)
+          KEY_PASS=$(openssl rand -hex 16)
+          keytool -genkeypair \
             -alias ksu -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass android -keypass android \
-            -dname "CN=KSU-Yuehong, OU=dev, O=dev, L=dev, S=dev, C=CN"
+            -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+            -dname "CN=KSU-Yuehong, OU=dev, O=dev, L=dev, S=dev, C=CN" \
+            -storetype JKS -keystore key.jks
+          {
+            echo "KEYSTORE_PASSWORD=$STORE_PASS"
+            echo "KEY_ALIAS=ksu"
+            echo "KEY_PASSWORD=$KEY_PASS"
+            echo "KEYSTORE_FILE=key.jks"
+          } >> gradle.properties
+          echo "keystore ready"
 
       - name: Build
         working-directory: ksu-root/manager
-        env:
-          KEYSTORE_FILE: ${{ runner.temp }}/ksu.jks
-          KEYSTORE_PASSWORD: android
-          KEY_ALIAS: ksu
-          KEY_PASSWORD: android
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --stacktrace --no-daemon 2>&1 | tail -200
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace 2>&1 | tail -250
 
       - name: Collect APK
         if: always()
