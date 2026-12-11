@@ -265,3 +265,10 @@ kotlin {
         )
     }
 }
+
+// ==================== 月虹提权助手合并 ====================
+// 月虹带进来的是 commonmark 旧坐标 (com.atlassian.commonmark)，
+// KernelSU 用的是新坐标 (org.commonmark)，同名类会撞。
+configurations.configureEach {
+    exclude(group = "com.atlassian.commonmark")
+}
