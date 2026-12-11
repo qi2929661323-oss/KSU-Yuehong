@@ -1,0 +1,72 @@
+name: Build KSU-Yuehong
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch KernelSU and Yuehong
+        run: |
+          set -e
+          curl -sL -o ksu.zip https://codeload.github.com/tiann/KernelSU/zip/refs/heads/main
+          curl -sL -o yh.zip https://codeload.github.com/qq2070006042-create/yuehong-privilege-assistant/zip/refs/heads/main
+          unzip -q ksu.zip; unzip -q yh.zip
+          mv KernelSU-main ksu-root
+          mv yuehong-privilege-assistant-main ksu-root/manager/yuehong-src
+          ls ksu-root/manager
+
+      - name: Apply patches
+        run: |
+          set -e
+          cp -rv patches/ksu/. ksu-root/manager/
+          cp -rv patches/yh/. ksu-root/manager/yuehong-src/
+          echo "--- settings head ---"
+          head -5 ksu-root/manager/settings.gradle.kts
+          echo "--- yuehong manager plugin ---"
+          grep -n "com.android.library" ksu-root/manager/yuehong-src/manager/build.gradle
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode keystore
+        run: |
+          echo "${{ secrets.KEYSTORE }}" | base64 -d > $RUNNER_TEMP/ksu.jks
+
+      - name: Build
+        working-directory: ksu-root/manager
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/ksu.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --stacktrace --no-daemon 2>&1 | tail -200
+
+      - name: Collect APK
+        if: always()
+        run: |
+          mkdir -p out
+          find ksu-root/manager -name "*.apk" -exec cp -v {} out/ \; || true
+          ls -lh out || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apk
+          path: out/
