@@ -14,6 +14,14 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
+    plugins {
+        // 月虹各模块用到的插件；版本对齐 KernelSU 的 Kotlin 2.5.0
+        id("com.google.devtools.ksp") version "2.3.12"
+        id("dev.rikka.tools.refine") version "4.4.0"
+        id("dev.rikka.tools.autoresconfig") version "1.2.2"
+        id("dev.rikka.tools.materialthemebuilder") version "1.5.1"
+        id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
+    }
 }
 
 dependencyResolutionManagement {
